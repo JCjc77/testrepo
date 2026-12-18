@@ -1,0 +1,147 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3          /* sample tables standing in for the DEE library */
+4          libname DEE "%sysfunc(pathname(work))";
+NOTE: Libref DEE refers to the same physical library as WORK.
+NOTE: Libref DEE was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_12d214f4475746afa52ce71468cd20fa/work/755776d1-34d2-444e-a09f-7b0c52a621bb
+5          data DEE.TD_ACC_TVRES_ITE_VA;
+6            input FOLIO $ CONCESIONARIO $ ANIO MES;
+7            datalines;
+15         ;
+16         run;
+
+NOTE: The data set DEE.TD_ACC_TVRES_ITE_VA has 7 observations and 4 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+17         data DEE.R1151H01_;
+18           input FOLIO $ CONCESIONARIO $ C070 C071;
+19           datalines;
+25         ;
+26         run;
+
+NOTE: The data set DEE.R1151H01_ has 5 observations and 4 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+27         /*****C�digo para comparar el n�mero de registros de la informaci�n publicada en el *****/
+28         /*****BIT contra la informaci�n proporcionada en el formato fuente***********************/
+29
+30         /***Ajustar el nombre de la tabla a comparar, la fuentes y el servicio***/
+31
+32         %LET TBBIT=TD_ACC_TVRES_ITE_VA;
+33         %LET SOURCE1=R1151H01_;
+34         %LET SERV=ACC_TVRES;
+35
+36         /*****Se crea una vista de la tabla del BIT para realizar el conteo de registros****/
+37
+38         PROC SQL;
+39         CREATE VIEW WORK.&SERV AS
+40           SELECT *, CATS(FOLIO,ANIO,MES) AS CLAVE
+41           FROM DEE.&TBBIT;
+42         QUIT;
+NOTE: View WORK.ACC_TVRES created.
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+43
+44
+45         /*****Se hace el conteo de registros presentados en el BIT****/
+46
+47         PROC SQL;
+48          CREATE TABLE WORK.CONTEO_&SERV AS
+49          SELECT FOLIO, CONCESIONARIO, ANIO, MES, CLAVE, COUNT(CLAVE) AS CONTEO_BIT
+50          FROM WORK.&SERV
+51          GROUP BY FOLIO, ANIO, MES;
+NOTE: The query requires remerging summary statistics back with the original data.
+NOTE: Table WORK.CONTEO_ACC_TVRES created, with 7 rows and 6 columns.
+52         QUIT;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.06 seconds
+      cpu time            0.06 seconds
+      
+
+53
+54
+55
+56         PROC SORT DATA=WORK.CONTEO_&SERV NODUPKEY OUT=WORK.CONTEO_&SERV;
+57         BY CLAVE;
+58         RUN;
+NOTE: There were 7 observations read from the data set WORK.CONTEO_ACC_TVRES.
+NOTE: 3 observations with duplicate key values were deleted.
+NOTE: The data set WORK.CONTEO_ACC_TVRES has 4 observations and 6 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.01 seconds
+      
+
+59
+60         /*****Se realiza un conteo de la informaci�n de las fuentes*****/
+61
+62         PROC SQL;
+63         CREATE VIEW WORK.VIEW_&SOURCE1  AS
+64           SELECT *, CATS(FOLIO,C070,C071) AS CLAVE
+65           FROM DEE.&SOURCE1;
+NOTE: View WORK.VIEW_R1151H01_ created.
+66         QUIT;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+67
+68
+69         /*****Se hace el conteo de registros presentados las fuentes****/
+70
+71         PROC SQL;
+72          CREATE TABLE WORK.CONTEO_&SOURCE1 AS
+73          SELECT FOLIO, CONCESIONARIO, C070, C071, CLAVE, COUNT(CLAVE) AS CONTEO_&SOURCE1
+74          FROM WORK.VIEW_&SOURCE1
+75          GROUP BY FOLIO, C070, C071;
+NOTE: The query requires remerging summary statistics back with the original data.
+NOTE: Table WORK.CONTEO_R1151H01_ created, with 5 rows and 6 columns.
+76         QUIT;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.03 seconds
+      
+
+77
+78
+79         PROC SORT DATA=WORK.CONTEO_&SOURCE1 NODUPKEY OUT=WORK.CONTEO_&SOURCE1;
+80         BY CLAVE;
+81         RUN;
+NOTE: There were 5 observations read from the data set WORK.CONTEO_R1151H01_.
+NOTE: 2 observations with duplicate key values were deleted.
+NOTE: The data set WORK.CONTEO_R1151H01_ has 3 observations and 6 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+82
+83
+84         /*****Se hace el comparativo de los registros del BIT y la primera fuente de informaci�n*****/
+85
+86         PROC SQL;
+87         CREATE TABLE DEE.COMP_&SERV AS  /*CAMBIAR A DEE POR WORK PARA  HACER PRUEBAS*/
+88           SELECT T1.FOLIO, T1.CONCESIONARIO, T1.ANIO, T1.MES, T1.CONTEO_BIT,
+89                  T2.FOLIO AS FOLIO_&SOURCE1, T2.C070, T2.C071, T2.CONTEO_&SOURCE1
+90           from WORK.CONTEO_&SERV T1 FULL JOIN WORK.CONTEO_&SOURCE1 T2 on (T1.CLAVE=T2.CLAVE);
+NOTE: Table DEE.COMP_ACC_TVRES created, with 5 rows and 9 columns.
+91         QUIT;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.02 seconds
+      
+
+92
