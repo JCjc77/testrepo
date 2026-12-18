@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_comp1_registros",
+  "source_file": "Comp1.sas",
+  "source_blob_sha": "a3ffac628556fe4999d9647e7ebda0722c3f109c",
+  "source_commit": "7e27ae57791f2b2e4f1c87fbb78276a523b58fc1",
+  "notes": "Comp1.sas unmodified; autoexec supplies small sample DEE tables (TD_ACC_TVRES_ITE_VA, R1151H01_) via inline datalines"
+}
